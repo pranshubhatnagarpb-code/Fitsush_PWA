@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { calcInchLoss, formatInchLoss } from "@/lib/inchLoss";
 import { useAuth } from "@/hooks/use-auth";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
@@ -335,6 +336,8 @@ function ProgressPage() {
   const weightChange =
     firstWeight !== null && latestWeight !== null ? Math.round((latestWeight - firstWeight) * 10) / 10 : null;
   const latestBmi = latestOf("bmi") ?? null;
+  // Total inch loss: latest entry vs. the first one (same rule as PMS).
+  const totalInchLoss = measurements.length > 1 ? calcInchLoss(measurements[0], latest ?? undefined) : null;
 
   return (
     <PageShell title="Progress">
@@ -345,7 +348,7 @@ function ProgressPage() {
           subtitle="Track your measurements and how you feel"
           icon={<TrendingUp className="h-5 w-5" />}
         >
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <HeroStat label="Weight" value={latestWeight !== null ? latestWeight : "—"} hint={latestWeight !== null ? "kg" : undefined} />
             <HeroStat
               label="Change"
@@ -353,6 +356,11 @@ function ProgressPage() {
               hint={weightChange !== null && measurements.length > 1 ? "kg since start" : undefined}
             />
             <HeroStat label="BMI" value={latestBmi !== null ? latestBmi : "—"} />
+            <HeroStat
+              label="Inch loss"
+              value={totalInchLoss !== null ? (totalInchLoss > 0 ? `−${totalInchLoss}` : totalInchLoss < 0 ? `+${Math.abs(totalInchLoss)}` : "0") : "—"}
+              hint={totalInchLoss !== null ? "in since start" : undefined}
+            />
           </div>
           {clientProfile && (
             <div className="mt-4 flex flex-wrap gap-2">
@@ -570,12 +578,30 @@ function ProgressPage() {
             subtitle={`${measurements.length} entr${measurements.length === 1 ? "y" : "ies"}`}
           >
             <div className="space-y-2">
-              {[...measurements].reverse().map((m) => {
+              {measurements.map((m, i) => ({ m, i })).reverse().map(({ m, i }) => {
+                const inchTotal = i > 0 ? calcInchLoss(measurements[0], m) : null;
+                const inchChange = i > 0 ? calcInchLoss(measurements[i - 1], m) : null;
                 const visibleMetrics = HISTORY_METRICS.filter((k) => m[k] !== null && m[k] !== undefined);
                 const note = m.notes ?? null;
                 return (
                   <div key={m.id} className="rounded-2xl bg-muted/50 p-4">
-                    <p className="mb-2 text-sm font-semibold text-foreground">{formatLongDate(m.measurement_date)}</p>
+                    <div className="mb-2 flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-foreground">{formatLongDate(m.measurement_date)}</p>
+                      {inchTotal !== null && (
+                        <div className="text-right">
+                          <p
+                            className={`text-xs font-semibold ${inchTotal > 0 ? "text-success" : inchTotal < 0 ? "text-destructive" : "text-muted-foreground"}`}
+                          >
+                            {formatInchLoss(inchTotal)}
+                          </p>
+                          {inchChange !== null && inchChange !== inchTotal && (
+                            <p className="text-[11px] text-muted-foreground">
+                              {inchChange > 0 ? `−${inchChange}` : inchChange < 0 ? `+${Math.abs(inchChange)}` : "±0"} in since last
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                     {visibleMetrics.length > 0 && (
                       <div className="grid grid-cols-3 gap-x-3 gap-y-2">
                         {visibleMetrics.map((k) => (
