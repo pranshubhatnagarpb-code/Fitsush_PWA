@@ -69,6 +69,8 @@ interface ReportItem {
   created_at: string;
   lab_name: string | null;
   notes: string | null;
+  // The nutritionist's written analysis (blood_reports.analysis, written in PMS).
+  analysis: string | null;
   values: Partial<Record<BloodMarkerKey, number>>;
 }
 
@@ -78,7 +80,7 @@ function fromSelf(r: ClientBloodReport): ReportItem {
     const v = getNumeric(r.extracted_data, t.key);
     if (v !== null) values[(SELF_TO_MARKER[t.key] ?? t.key) as BloodMarkerKey] = v;
   }
-  return { id: `self:${r.id}`, source: "self", report_date: r.report_date, created_at: r.created_at, lab_name: null, notes: r.notes, values };
+  return { id: `self:${r.id}`, source: "self", report_date: r.report_date, created_at: r.created_at, lab_name: null, notes: r.notes, analysis: null, values };
 }
 
 function fromClinic(r: any): ReportItem {
@@ -89,7 +91,7 @@ function fromClinic(r: any): ReportItem {
     if (v !== null) values[m.key] = v;
   }
   const notes = [r.notes, row.notes].filter((n: unknown) => typeof n === "string" && n.trim()).join("\n") || null;
-  return { id: `clinic:${r.id}`, source: "clinic", report_date: r.report_date, created_at: r.created_at, lab_name: r.lab_name ?? null, notes, values };
+  return { id: `clinic:${r.id}`, source: "clinic", report_date: r.report_date, created_at: r.created_at, lab_name: r.lab_name ?? null, notes, analysis: r.analysis?.trim() || null, values };
 }
 
 const markerUnit = (k: BloodMarkerKey) => BLOOD_MARKER_MAP[k]?.unit ?? "";
@@ -288,6 +290,12 @@ function BloodReportsPage() {
                         </p>
                       </div>
                     </div>
+                    {r.analysis && (
+                      <div className="mb-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+                        <p className="mb-1 text-xs font-semibold text-primary">Your nutritionist's analysis</p>
+                        <p className="whitespace-pre-line break-words text-sm text-foreground">{r.analysis}</p>
+                      </div>
+                    )}
                     {groups.length > 0 && (
                       <div className="space-y-3">
                         {groups.map((g) => (
